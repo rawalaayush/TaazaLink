@@ -8,8 +8,10 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from data import SCENARIOS, Demand, SupplyLot, generate_dataset
+from data import LOCATIONS, SCENARIOS, Demand, SupplyLot, generate_dataset
 from engine import pickup_plan, propose_matches, run_validation
+from i18n import STRINGS, t
+from mapview import EXPIRED_COLOR, build_map_points, build_route_lines
 from parser import parse_entry
 
 
@@ -121,6 +123,57 @@ def test_dataset_deterministic():
     b_lots, b_dem = generate_dataset(seed=42)
     assert [l.qty_kg for l in a_lots] == [l.qty_kg for l in b_lots]
     assert [d.qty_kg for d in a_dem] == [d.qty_kg for d in b_dem]
+
+
+def test_all_locations_have_valid_coordinates():
+    # Every named place has approximate Greater Noida / Delhi NCR coords.
+    assert len(LOCATIONS) >= 8
+    for name, (lat, lon) in LOCATIONS.items():
+        assert 28.0 < lat < 28.9, name
+        assert 77.1 < lon < 77.8, name
+    lots, demands = generate_dataset(seed=42)
+    assert all(l.location in LOCATIONS for l in lots)
+    assert all(d.location in LOCATIONS for d in demands)
+
+
+def test_i18n_dictionary_complete_both_languages():
+    assert set(STRINGS) == {"en", "hi"}
+    assert set(STRINGS["en"]) == set(STRINGS["hi"])
+    for lang in ("en", "hi"):
+        for key, value in STRINGS[lang].items():
+            assert isinstance(value, str) and value.strip(), (lang, key)
+    # Formatting placeholders must match across languages.
+    import string
+    fmt = string.Formatter()
+    for key in STRINGS["en"]:
+        en_fields = {f for _, f, _, _ in fmt.parse(STRINGS["en"][key]) if f}
+        hi_fields = {f for _, f, _, _ in fmt.parse(STRINGS["hi"][key]) if f}
+        assert en_fields == hi_fields, key
+    assert t("hi", "tab_map") != t("en", "tab_map")
+    assert "जोड़" in t("hi", "tab_matches")
+
+
+def test_hindi_match_explanation():
+    matches = propose_matches([lot(qty=200)], [demand(qty=150)], lang="hi")
+    assert len(matches) == 1 and matches[0].qty_kg == 150
+    assert "दूरी" in matches[0].explanation
+    assert "km away" not in matches[0].explanation
+
+
+def test_map_points_and_routes_expired_distinct_never_routed():
+    stale = lot(lot_id="L9", age=80, shelf=72)
+    fresh = lot(lot_id="L8", qty=100)
+    lots, demands = [stale, fresh], [demand(qty=300)]
+    points = build_map_points(lots, demands, lang="hi")
+    assert len(points) == 3
+    expired_pts = [p for p in points if p["kind"] == "expired"]
+    assert len(expired_pts) == 1
+    assert expired_pts[0]["color"] == EXPIRED_COLOR
+    assert {p["kind"] for p in points} == {"expired", "supply", "demand"}
+    matches = propose_matches(lots, demands)
+    lines = build_route_lines(matches, [], lots, demands)
+    assert lines and all("L9" not in ln["tooltip"] for ln in lines)
+    assert all(ln["kind"] == "proposed" for ln in lines)
 
 
 if __name__ == "__main__":

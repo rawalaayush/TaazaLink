@@ -1,4 +1,4 @@
-"""Synthetic dataset for TaazaLink v1.
+"""Synthetic dataset for TaazaLink.
 
 One perishable (tomatoes), one local market (Greater Noida / Delhi NCR).
 All people, quantities and prices are invented for the prototype and are

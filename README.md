@@ -1,4 +1,4 @@
-# TaazaLink — Prototype v1
+# TaazaLink — Prototype v2
 
 **India AI Fest 2027 · Problem Statement 4: Connect local producers to demand
 before perishables lose value**
@@ -27,20 +27,29 @@ falls back to it automatically.
 
 ## What to try (2-minute tour)
 
+0. **Language toggle** — switch the whole UI between **English** and
+   **हिन्दी** (Devanagari) from the top of the sidebar. Tabs, buttons, forms,
+   tables, messages and match explanations all switch; your data and matches
+   stay as they are. Default is English.
 1. **Market today** — listed supply/demand, spoilage risk per lot, and stale
    lots flagged in red and excluded from matching.
-2. **Add supply / demand** — type a Hindi/Hinglish entry such as
+2. **Map** — supply lots (green), buyer demand (blue) and expired lots
+   (grey, excluded) as points, with proposed match routes in orange and
+   confirmed routes in green. Hover/tap a point for quantity, price, grade
+   and spoilage risk. Coordinates are **approximate demo locations** for
+   named places in Greater Noida / Delhi NCR, not exact addresses.
+3. **Add supply / demand** — type a Hindi/Hinglish entry such as
    *"Mere paas 200 kg tamatar hai, Dadri se, kal toda tha, 18 rupay kilo,
    achhi quality"*, check the parsed fields, and confirm before saving.
    Plain forms are also available.
-3. **Matches** — click *Find best matches*, read why each match was proposed,
+4. **Matches** — click *Find best matches*, read why each match was proposed,
    then **Confirm** or **Decline**. Declining automatically re-matches the lot
    to the next best buyer. Partial quantities are allowed; remainders stay
    listed.
-4. **Pickup plan (simulated)** — collection order and time windows for
+5. **Pickup plan (simulated)** — collection order and time windows for
    confirmed matches, most urgent lots first.
-5. **Validation** — TaazaLink vs a nearest-buyer baseline across 6 scenarios.
-6. **Offline simulation** — toggle *Simulate offline mode* in the sidebar:
+6. **Validation** — TaazaLink vs a nearest-buyer baseline across 6 scenarios.
+7. **Offline simulation** — toggle *Simulate offline mode* in the sidebar:
    new entries queue on-device and sync when you reconnect.
 
 ## How it works
@@ -59,9 +68,14 @@ falls back to it automatically.
 - **Mismatch handling** — declined match → automatic re-match excluding that
   pair; quantity change → partial match with the remainder re-listed (also
   editable from the dashboard); stale supply → expired and excluded.
-- **Language/accessibility/low-connectivity** — English UI with large text
-  and full-width buttons; Hindi/Hinglish free-text entry with human
-  confirmation; simulated offline queue with sync on reconnect.
+- **Language/accessibility/low-connectivity** — full English / Hindi
+  (Devanagari) UI toggle (`i18n.py`, every string in both languages) with
+  large text and full-width buttons; Hindi/Hinglish free-text entry with
+  human confirmation; simulated offline queue with sync on reconnect.
+- **Map (`mapview.py`)** — pydeck scatter + route lines over approximate
+  demo coordinates for the named Greater Noida / Delhi NCR places; expired
+  lots are grey and never routed. Falls back to a basic `st.map` without
+  route lines if pydeck is unavailable.
 - **Pickup plan** — simulated single-vehicle route (25 km/h, 30-minute
   stops), clearly labelled as simulation.
 
@@ -70,7 +84,8 @@ falls back to it automatically.
 | Item | What is used |
 |---|---|
 | Language | Python 3.12 |
-| UI | Streamlit |
+| UI | Streamlit (English/Hindi toggle) |
+| Map | pydeck (bundled with Streamlit), approximate demo coordinates |
 | Tables/charts | pandas |
 | Matching | Custom min-cost max-flow + weighted scoring (no ML model) |
 | Free-text parsing | Rule-based Hindi/Hinglish parser (offline default); optional Gemini API if `GEMINI_API_KEY` is set |
@@ -106,15 +121,19 @@ process assumptions, not field measurements.
 python tests/test_engine.py     # plain python, no pytest needed
 ```
 
-10 tests cover matching/explanations, partial quantities, stale-supply
+14 tests cover matching/explanations, partial quantities, stale-supply
 exclusion, price/quality constraints, decline → re-match, quantity-change
 remainder, the Hinglish parser (supply, demand, quintal), the simulated
-pickup plan, dataset determinism, and the 6-scenario baseline comparison.
+pickup plan, dataset determinism, the 6-scenario baseline comparison,
+coordinate validity for every location, English/Hindi dictionary
+completeness, Hindi match explanations, and map points/routes with expired
+lots distinct and never routed.
 
 ## What is simulated / honest limits
 
 - All data is synthetic; prices, shelf life (72 h default) and locations are
-  plausible demo values, not measured market data.
+  plausible demo values, not measured market data. Map coordinates are
+  approximate points for named places, not exact farm/shop addresses.
 - Logistics are simulated: one vehicle, fixed speed, no real transport
   booking, no payments, no real WhatsApp/SMS integration.
 - The offline queue is a simulation of low-connectivity behaviour inside one
@@ -123,10 +142,10 @@ pickup plan, dataset determinism, and the 6-scenario baseline comparison.
   may need the confirmation screen's corrections (by design).
 - The optional Gemini parsing path is untested without an API key and always
   falls back to the offline parser on failure.
-- No user accounts, persistence, or multi-user concurrency in v1; state lives
+- No user accounts, persistence, or multi-user concurrency in v2; state lives
   in the Streamlit session.
 
-## Next steps (v2)
+## Next steps (v3)
 
 1. Real consented pilot data from one mandi/market; calibrate shelf-life and
    price ranges.
@@ -139,10 +158,12 @@ pickup plan, dataset determinism, and the 6-scenario baseline comparison.
 ## Files
 
 ```
-app.py                  Streamlit UI (5 tabs + offline simulation)
+app.py                  Streamlit UI (6 tabs incl. map, EN/HI toggle, offline simulation)
+i18n.py                 English/Hindi UI strings
+mapview.py              Map point/route builders (pydeck-ready)
 engine.py               Scoring, min-cost max-flow matching, pickup plan, validation
 data.py                 Synthetic dataset generator + validation scenarios
 parser.py               Hindi/Hinglish free-text parser (+ optional Gemini path)
-requirements.txt        streamlit, pandas
-tests/test_engine.py    10 tests, plain-python runnable
+requirements.txt        streamlit, pandas, pydeck
+tests/test_engine.py    14 tests, plain-python runnable
 ```

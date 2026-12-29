@@ -114,7 +114,18 @@ class Match:
     status: str = "PROPOSED"   # PROPOSED / CONFIRMED / DECLINED
 
 
-def _explain(lot, demand, qty, s) -> str:
+def _explain(lot, demand, qty, s, lang="en") -> str:
+    if lang == "hi":
+        return (f"{lot.seller} से {demand.buyer} ({demand.location}) को "
+                f"{qty:.0f} kg: दूरी {s['distance_km']} km है, माल "
+                f"{lot.hours_left:.0f} घंटे और चलेगा, दाम "
+                f"रु. {lot.asking_price_per_kg:.0f}/kg खरीदार की "
+                f"रु. {demand.max_price_per_kg:.0f}/kg सीमा के अंदर है, "
+                f"गुणवत्ता {lot.quality_grade} माँगी गई कम से कम "
+                f"{demand.min_quality_grade} को पूरा करती है, माल करीब "
+                f"{travel_hours(s['distance_km']):.1f} घंटे में पहुँचेगा, "
+                f"खरीदार के {demand.needed_within_hours:.0f} घंटे के समय "
+                f"के अंदर।")
     return (f"{qty:.0f} kg from {lot.seller} to {demand.buyer} "
             f"({demand.buyer_type}, {demand.location}): {s['distance_km']} km away, "
             f"lot has {lot.hours_left:.0f} h of shelf life left, "
@@ -198,9 +209,10 @@ def _min_cost_max_flow(lots, demands, excluded_pairs):
     return flows
 
 
-def propose_matches(lots, demands, excluded_pairs=frozenset()):
+def propose_matches(lots, demands, excluded_pairs=frozenset(), lang="en"):
     """Optimal allocation via min-cost max-flow. Does not mutate remaining
-    quantities; the caller deducts quantities when a match is confirmed."""
+    quantities; the caller deducts quantities when a match is confirmed.
+    `lang` ('en'/'hi') only changes the explanation wording."""
     lot_by_id = {l.lot_id: l for l in lots}
     dem_by_id = {d.demand_id: d for d in demands}
     flows = _min_cost_max_flow(lots, demands, excluded_pairs)
@@ -218,7 +230,7 @@ def propose_matches(lots, demands, excluded_pairs=frozenset()):
             seller=lot.seller, buyer=demand.buyer, qty_kg=qty,
             score=s["total"], distance_km=s["distance_km"],
             risk_label=label, risk_score=risk, confidence=confidence,
-            explanation=_explain(lot, demand, qty, s)))
+            explanation=_explain(lot, demand, qty, s, lang=lang)))
     return matches
 
 
