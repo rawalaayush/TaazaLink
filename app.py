@@ -5,8 +5,19 @@ Run:  pip install -r requirements.txt
       streamlit run app.py
 """
 
+import os
+
 import pandas as pd
 import streamlit as st
+
+# On Streamlit Community Cloud the optional Gemini key lives in app secrets;
+# bridge it to the environment variable the parser checks. Locally, a plain
+# GEMINI_API_KEY environment variable works too. Never required.
+try:
+    if not os.environ.get("GEMINI_API_KEY") and "GEMINI_API_KEY" in st.secrets:
+        os.environ["GEMINI_API_KEY"] = str(st.secrets["GEMINI_API_KEY"])
+except Exception:
+    pass
 
 from data import LOCATIONS, SCENARIOS, Demand, SupplyLot, generate_dataset
 from engine import pickup_plan, propose_matches, run_validation, spoilage_risk
